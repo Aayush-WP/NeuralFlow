@@ -106,6 +106,70 @@ Statuses: PROPOSED, ACCEPTED, SUPERSEDED, REJECTED.
 - Evidence/source: Successful dependency installation, `pip check`, Ruff and formatting checks.
 - Implemented in: `requirements.txt`, `pyproject.toml`.
 
+## D-013 — Separate liveness and readiness endpoints
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: Process health and dependency availability have different meanings for service checks.
+- Decision: `GET /healthz` reports only that the FastAPI process is serving requests. `GET /readyz` reports whether required dependencies are available.
+- Rationale: A database outage should not make process liveness ambiguous, while readiness must prevent traffic from being treated as serviceable before dependencies are available.
+- Consequences: Readiness checks require dependency-specific infrastructure code; M1 provides the boundary and M2 connects PostgreSQL.
+- Implemented in: `src/neuralflow/api/routes/health.py`.
+
+## D-014 — Keep domain logic independent of infrastructure
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: State transitions and input rules must be testable without a running database or HTTP application.
+- Decision: Job domain models, validation, and the state machine must not import FastAPI, SQLAlchemy, Alembic, Valkey, or infrastructure clients.
+- Rationale: Keeps failure-sensitive rules straightforward and enables fast PostgreSQL-free unit tests.
+- Consequences: API and persistence layers translate into and out of domain objects; integration tests cover transaction behavior separately.
+- Implemented in: M1 package boundary; domain implementation planned for M3.
+
+## D-015 — Use Alembic for schema evolution
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: PostgreSQL schema changes must be repeatable and reviewable across fresh clones and test environments.
+- Decision: Use Alembic revisions for all schema changes; do not create application tables with `Base.metadata.create_all()` during startup.
+- Rationale: Versioned forward migrations make schema state explicit and allow integration tests to build a fresh database consistently.
+- Consequences: New ORM models require corresponding migration revisions; live migration verification requires PostgreSQL.
+- Implemented in: `alembic.ini`, `alembic/env.py`, and `alembic/versions/20261209_0001_initial.py`.
+
+## D-016 — Establish hard MVP job input bounds
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: CPU-bound jobs must have predictable resource requirements and must not accept unbounded input.
+- Decision: Limit matrix dimensions to 64 per dimension, prime sieve limits to 1,000,000, sorting inputs to 100,000 values, and priorities to -10 through 10. Reject non-finite numeric values and extra request fields.
+- Rationale: These conservative local-development bounds protect the MVP process while retaining useful workloads; they can be revised only with measured evidence and a documented decision.
+- Consequences: Larger workloads require an explicit scope/decision change; validation remains independent of execution and persistence.
+- Implemented in: `src/neuralflow/jobs/validation.py`.
+
+## D-017 — Keep API, service, repository, and domain responsibilities separate
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: Job endpoints need persistence without coupling HTTP handlers to SQLAlchemy or state-transition details.
+- Decision: API routes handle HTTP translation, the job service coordinates use cases, repositories handle SQLAlchemy persistence, and the domain state machine owns lifecycle rules.
+- Rationale: This is the smallest modular boundary that supports PostgreSQL-free service/domain tests and later scheduler/worker integration.
+- Consequences: Each layer performs explicit translation; no generic repository or framework abstraction is introduced.
+- Implemented in: `src/neuralflow/api/routes/jobs.py`, `src/neuralflow/jobs/service.py`, and `src/neuralflow/db/repositories/jobs.py`.
+
+## D-018 — Enforce state transitions with database compare-and-set
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: At-least-once delivery and concurrent actors can produce stale results or cancellation writes.
+- Decision: Persist lifecycle transitions only when both the stored status and attempt number match the state read by the service.
+- Rationale: This provides attempt-number fencing and prevents stale workers or concurrent requests from overwriting newer authoritative state.
+- Consequences: A failed compare-and-set raises a conflict and callers must reread current PostgreSQL state; transitions are not silently retried.
+- Implemented in: `src/neuralflow/db/repositories/jobs.py` and `src/neuralflow/jobs/service.py`.
+
+## D-019 — Retain worker identity when cancelling active work
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: A cancelled assigned/running job may still have an executor that needs to receive or observe cancellation.
+- Decision: Keep the current `worker_id` on a cancelled active job for identification; clear its lease and close the persisted attempt with outcome `cancelled`. Cancelling a queued job creates no attempt record.
+- Rationale: The worker association identifies the executor involved in the active attempt and can support later cancellation signaling and audit.
+- Consequences: Cancellation alone does not prove the worker process has stopped; execution remains at-least-once and needs worker-side cancellation handling when that phase is implemented.
+- Evidence/source: M5 handoff semantics review.
+- Implemented in: `src/neuralflow/jobs/state_machine.py` and `src/neuralflow/db/repositories/jobs.py`.
+
 ## Decision template
 ```text
 ## D-XXX — Title

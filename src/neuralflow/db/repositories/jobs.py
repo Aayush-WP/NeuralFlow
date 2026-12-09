@@ -1,0 +1,148 @@
+"""Job persistence operations."""
+
+from collections.abc import Sequence
+from uuid import UUID
+
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from neuralflow.db.models.attempts import JobAttemptModel
+from neuralflow.db.models.jobs import JobModel
+from neuralflow.jobs.errors import ConcurrentUpdate
+from neuralflow.jobs.models import Job
+from neuralflow.jobs.types import AttemptOutcome, JobStatus, JobType
+
+
+class SqlAlchemyJobRepository:
+    """Repository translating between domain jobs and SQLAlchemy records."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def create(self, job: Job) -> Job:
+        model = _to_model(job)
+        try:
+            self.session.add(model)
+            self.session.commit()
+            self.session.refresh(model)
+        except Exception:
+            self.session.rollback()
+            raise
+        return _to_domain(model)
+
+    def get(self, job_id: UUID) -> Job | None:
+        model = self.session.get(JobModel, job_id)
+        return _to_domain(model) if model is not None else None
+
+    def list(self, status: JobStatus | None, limit: int) -> Sequence[Job]:
+        statement = select(JobModel).order_by(JobModel.created_at, JobModel.id).limit(limit)
+        if status is not None:
+            statement = statement.where(JobModel.status == status.value)
+        return [_to_domain(model) for model in self.session.scalars(statement).all()]
+
+    def save_if_current(self, job: Job, expected_status: JobStatus, expected_attempt: int) -> Job:
+        """Persist a transition only if the stored state is still the expected state."""
+
+        statement = (
+            update(JobModel)
+            .where(
+                JobModel.id == job.id,
+                JobModel.status == expected_status.value,
+                JobModel.attempt == expected_attempt,
+            )
+            .values(
+                status=job.status.value,
+                attempt=job.attempt,
+                worker_id=job.worker_id,
+                lease_expires_at=job.lease_expires_at,
+                result=job.result,
+                error=job.error,
+                updated_at=func.now(),
+            )
+        )
+        try:
+            result = self.session.execute(statement)
+            if result.rowcount != 1:
+                self.session.rollback()
+                raise ConcurrentUpdate(f"job {job.id} changed before the transition was saved")
+            self._persist_attempt_transition(job, expected_status, expected_attempt)
+            self.session.commit()
+            saved = self.get(job.id)
+            if saved is None:
+                raise ConcurrentUpdate(f"job {job.id} disappeared during the transition")
+            return saved
+        except Exception:
+            self.session.rollback()
+            raise
+
+    def _persist_attempt_transition(
+        self, job: Job, expected_status: JobStatus, expected_attempt: int
+    ) -> None:
+        if job.status is JobStatus.ASSIGNED:
+            self.session.add(
+                JobAttemptModel(job_id=job.id, attempt=job.attempt, worker_id=job.worker_id)
+            )
+        elif job.status is JobStatus.RUNNING:
+            attempt = self._get_attempt(job.id, expected_attempt)
+            attempt.started_at = func.now()
+        elif job.status is JobStatus.COMPLETED or (
+            job.status is JobStatus.CANCELLED
+            and expected_status in {JobStatus.ASSIGNED, JobStatus.RUNNING}
+        ):
+            attempt = self._get_attempt(job.id, expected_attempt)
+            attempt.finished_at = func.now()
+            attempt.outcome = (
+                AttemptOutcome.COMPLETED.value
+                if job.status is JobStatus.COMPLETED
+                else AttemptOutcome.CANCELLED.value
+            )
+        elif job.status is JobStatus.QUEUED and expected_status in {
+            JobStatus.ASSIGNED,
+            JobStatus.RUNNING,
+        }:
+            attempt = self._get_attempt(job.id, expected_attempt)
+            attempt.finished_at = func.now()
+            attempt.outcome = (
+                AttemptOutcome.EXPIRED.value if job.error is None else AttemptOutcome.FAILED.value
+            )
+        elif job.status is JobStatus.FAILED:
+            attempt = self._get_attempt(job.id, expected_attempt)
+            attempt.finished_at = func.now()
+            attempt.outcome = AttemptOutcome.FAILED.value
+
+    def _get_attempt(self, job_id: UUID, attempt_number: int) -> JobAttemptModel:
+        attempt = self.session.get(JobAttemptModel, (job_id, attempt_number))
+        if attempt is None:
+            raise ConcurrentUpdate(
+                f"job {job_id} has no persisted record for attempt {attempt_number}"
+            )
+        return attempt
+
+
+def _to_model(job: Job) -> JobModel:
+    return JobModel(
+        id=job.id,
+        job_type=job.job_type.value,
+        params=job.params,
+        priority=job.priority,
+        status=job.status.value,
+        attempt=job.attempt,
+        worker_id=job.worker_id,
+    )
+
+
+def _to_domain(model: JobModel) -> Job:
+    return Job(
+        id=model.id,
+        job_type=JobType(model.job_type),
+        params=model.params,
+        priority=model.priority,
+        status=JobStatus(model.status),
+        attempt=model.attempt,
+        worker_id=model.worker_id,
+        lease_expires_at=model.lease_expires_at,
+        result=model.result,
+        error=model.error,
+        created_at=model.created_at,
+        updated_at=model.updated_at,
+    )
