@@ -44,7 +44,7 @@ def list_jobs(
     limit: int = Query(default=50, ge=1, le=100),
     service: JobService = Depends(get_job_service),
 ) -> list[JobResponse]:
-    """List jobs ordered by creation time."""
+    """List the newest jobs first, with an optional status filter."""
 
     return list(service.list(status_filter, limit))
 

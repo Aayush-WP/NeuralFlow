@@ -45,6 +45,9 @@ class Settings(BaseSettings):
         default="redis://127.0.0.1:6379/0",
         min_length=1,
     )
+    worker_heartbeat_timeout_seconds: int = Field(default=30, ge=1, le=3600)
+    worker_job_timeout_seconds: int = Field(default=60, ge=1, le=3600)
+    scheduler_lease_seconds: int = Field(default=180, ge=1, le=10800)
 
     @property
     def database_url(self) -> str:

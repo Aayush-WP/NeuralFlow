@@ -4,6 +4,62 @@ Newest entries first. Record meaningful code, configuration, and architecture ch
 
 ## [Unreleased]
 
+### 2026-12-10 — Dashboard job ordering correction
+
+- Job list API now orders by `created_at DESC, id DESC`, so the dashboard receives the newest 100 jobs in deterministic newest-first order.
+- The dashboard states that job status cards count only those displayed jobs. Added PostgreSQL regression coverage with 105 jobs, including timestamp ties.
+- Verification: targeted regression/API tests — 7 passed; full suite — 91 passed; Ruff, `pip check`, Alembic offline SQL, and `git diff --check` passed.
+- Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review.
+
+### 2026-12-10 — M11 persisted ML runtime estimates
+
+- Added Alembic revision `20261210_0003` and nullable `jobs.predicted_ms`; scheduler writes supported model estimates atomically with assignment before Valkey publication.
+- Retry clears the prior attempt estimate. Job API responses and the dashboard show the optional value in milliseconds.
+- Non-ML policies and unsupported model predictions produce null. The estimate is not actual handler runtime.
+- Verification at M11: 89 tests passed with the singleton-lock test deselected. The unfiltered run occurred while the user had a scheduler running in another terminal, so its singleton-lock rejection was expected. Subsequent full-suite results are recorded in the dashboard ordering correction below. Live checks confirmed concurrent child execution, running cancellation, worker termination recovery/retry, and ML estimate persistence.
+- Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review.
+
+### 2026-12-10 — M10 read-only operations dashboard
+
+- Added `/dashboard` to FastAPI. It shows job-state counts, the latest 100 jobs, worker status, and heartbeat-derived availability, refreshing every five seconds.
+- It uses existing read endpoints, has no write controls, and adds no Python dependency. M11 subsequently added optional persisted scheduler predictions to the job API and dashboard.
+- Added an ASGI test for dashboard serving and expected API data sources.
+- Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review.
+
+### 2026-12-10 — M9 measured-runtime ML scheduling and policy replay
+
+- Added a pure-Python bootstrap Random Forest trained from measured child-process runtimes and safely serialized as JSON; absent/unsupported predictions fall back to Least-Loaded.
+- Added fixed-seed uniform-small, mixed-high-variance, and bursty workload traces, measured each job once, and replayed identical measured service times five times per policy.
+- Recorded 24 calibration executions (8 per job type) and 90 workload executions on WSL2/Python 3.12.3. ML median makespan changed -1.35% on uniform-small and 0.00% on the other two traces versus Least-Loaded.
+- These are preliminary discrete-event replay results; the simulator excludes concurrent CPU contention and network-worker variation.
+- Verification: full suite passed, 78 tests with no skips; final quality checks are in the session log. Generated report/model artifacts remain ignored.
+- Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review.
+
+### 2026-12-09 — M8 scheduler
+
+- Added deterministic Round Robin and Least-Loaded worker selection, with FIFO ordering within descending job priority.
+- Added PostgreSQL assignment and attempt persistence before per-worker Valkey stream publication, plus fenced recovery of expired assigned/running leases.
+- Added a PostgreSQL advisory lock to enforce the single-scheduler MVP and a CLI with selectable policy.
+- Added policy unit tests and PostgreSQL/Valkey integration coverage for durable dispatch, lease recovery, and Valkey outage handling.
+- Verification: 69 tests passed with no skips, including full scheduler-to-worker handoff; final quality checks are recorded in the session log.
+- Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review. ML-assisted policy remains deferred.
+
+### 2026-12-09 — M7 worker execution
+
+- Added fixed matrix multiplication, prime sieve, and sorting handlers with parameter revalidation in spawned child processes.
+- Added per-worker Valkey stream consumption, attempt-fenced PostgreSQL outcome persistence before ACK, pending-entry reclaim, heartbeat, and graceful offline handling.
+- Added a worker CLI and PostgreSQL/Valkey integration coverage for completion, failure, ACK, recovery, and shutdown.
+- Verification: full suite passed with 60 tests and no skips; final quality checks are recorded in the session log.
+- Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review.
+
+### 2026-12-09 — M6 worker registration and lifecycle
+
+- Added persisted worker identity, lifecycle status, server-timestamped heartbeat, and derived availability.
+- Added worker registration, listing, heartbeat, and status endpoints with bounded IDs and conflict/not-found mappings.
+- Added Alembic migration `20261209_0002_workers` and configurable heartbeat timeout (30 seconds by default).
+- Verification: full suite passed, 50 tests; 8 PostgreSQL integration tests passed. Scheduler and worker execution were not included in this milestone.
+- Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review.
+
 ### 2026-12-09 — M5 review corrections
 
 - Enforced the three-attempt assignment limit and cleared stale result/error/lease data on retry.

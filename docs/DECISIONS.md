@@ -170,6 +170,66 @@ Statuses: PROPOSED, ACCEPTED, SUPERSEDED, REJECTED.
 - Evidence/source: M5 handoff semantics review.
 - Implemented in: `src/neuralflow/jobs/state_machine.py` and `src/neuralflow/db/repositories/jobs.py`.
 
+## D-020 — Persist worker lifecycle in PostgreSQL and derive availability
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: The next milestone needs a stable worker identity and a way for the API and future scheduler to distinguish live, draining, and offline workers.
+- Decision: Worker IDs are unique strings up to 128 characters. Registration creates an `active` record and duplicate IDs return a conflict. Heartbeat timestamps are server-generated. Status is `active`, `draining`, or `offline`; availability is derived from `active` status and a heartbeat no older than the configured timeout (30 seconds by default).
+- Rationale: PostgreSQL remains authoritative, heartbeat freshness is not trusted from worker-supplied timestamps, and availability can be checked without a background process rewriting stale rows.
+- Consequences: A stale worker may retain reported status `active` while its derived `available` value is false. A restarted process reuses its existing identity through heartbeat; a worker marked `offline` must heartbeat and explicitly return to `active`.
+- Evidence/source: User-approved worker registration/lifecycle milestone.
+- Implemented in: `src/neuralflow/workers/`, `src/neuralflow/db/models/workers.py`, and `src/neuralflow/api/routes/workers.py`.
+
+## D-021 — Consume per-worker Valkey streams with durable outcome-before-ACK
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: Worker execution must tolerate redelivery and Valkey loss without letting stale attempts overwrite PostgreSQL state.
+- Decision: Each worker consumes `worker:{worker_id}` through the `neuralflow-workers` consumer group. Entries contain only `job_id` and `attempt`. The worker verifies assignment ownership, starts the fenced attempt, runs a fixed built-in handler in a spawned child process, persists completion/failure through the job service, then acknowledges the entry. Pending entries are reclaimed after `max(30 seconds, 2 × job timeout)` and may rerun only for the same current worker/attempt.
+- Rationale: PostgreSQL remains authoritative; stream ACK follows durable outcome persistence. At-least-once redelivery may repeat deterministic work, while attempt fencing rejects stale state writes.
+- Consequences: The scheduler must persist assignment before publishing the matching stream entry. If completion persistence fails, the entry stays pending and may be recomputed after reclaim. No user-supplied code is executed.
+- Evidence/source: User-approved worker execution milestone and live Valkey/PostgreSQL integration tests.
+- Implemented in: `src/neuralflow/workers/execution.py` and `src/neuralflow/workers/stream.py`.
+
+## D-022 — Run one priority-aware scheduler with fenced leases
+- Date: 2026-12-09
+- Status: ACCEPTED FOR MVP
+- Context: Queued PostgreSQL jobs must be assigned to available workers while the Valkey stream remains disposable and scheduler placement stays authoritative.
+- Decision: The single scheduler supports Round Robin and Least-Loaded policies; it orders queued jobs by descending priority and FIFO within equal priority. It commits the job assignment and attempt before `XADD`, uses a PostgreSQL advisory lock to prevent concurrent scheduler processes, and recovers expired assigned/running leases through the existing attempt-fenced transition. Lease duration defaults to 180 seconds and is at least three times the configured job timeout.
+- Rationale: PostgreSQL remains authoritative across Valkey failure, one active scheduler avoids competing placement decisions, and stale results remain fenced when a lease is recovered.
+- Consequences: A failed/ambiguous `XADD` leaves an assignment to be retried after lease expiry, so dispatch recovery can wait for the lease interval. Delivery and execution remain at-least-once. ML-assisted selection remains deferred until measured data exists.
+- Evidence/source: User-approved scheduler milestone and PostgreSQL/Valkey integration tests.
+- Implemented in: `src/neuralflow/scheduler/`, `src/neuralflow/jobs/service.py`, and `src/neuralflow/db/repositories/jobs.py`.
+
+## D-023 — Train ML scheduling only from measured runtimes
+- Date: 2026-12-10
+- Status: ACCEPTED FOR MVP
+- Context: ML earliest-completion scheduling needs runtime estimates and must be evaluated against identical workloads without inventing performance results.
+- Decision: Use a per-job-type bootstrap Random Forest over log-scaled bounded input features and log measured runtime. Measure calibration jobs by running the fixed built-in handler in a spawned child process. Keep models as validated JSON data. Replay fixed-seed uniform-small, mixed-high-variance, and bursty traces against Round Robin, Least-Loaded, and ML-earliest-completion at least five times using each trace's measured service times. ML remains opt-in and falls back to Least-Loaded when the model is absent or lacks coverage.
+- Rationale: This records real execution measurements, keeps model files inspectable and non-executable, and provides identical inputs for policy comparisons without adding an ML dependency.
+- Consequences: The current discrete-event replay does not model CPU contention or networked worker differences; measured policy results are preliminary and must not be presented as live-cluster performance claims. Generated model and report files are ignored by Git.
+- Evidence/source: User-approved ML/benchmark milestone; 24 measured calibration executions and 90 measured test-trace executions on 2026-12-10; five replays per policy/workload.
+- Implemented in: `src/neuralflow/ml/` and `tests/unit/test_runtime_model.py`, `tests/unit/test_benchmark_replay.py`.
+
+## D-024 — Serve a read-only dashboard from the API
+- Date: 2026-12-10
+- Status: ACCEPTED FOR MVP
+- Context: Operators need a view of job progress and worker availability without introducing another service or changing backend state.
+- Decision: Serve a browser page from FastAPI. It polls only the existing job-list and worker-list endpoints and provides no write controls.
+- Rationale: Reuses the existing API and avoids a new runtime dependency or separately managed dashboard process.
+- Consequences: The page initially showed fields available from the API. M11 subsequently added a persisted runtime estimate and exposed it as optional data.
+- Evidence/source: User-approved M10 dashboard milestone.
+- Implemented in: `src/neuralflow/api/routes/dashboard.py`, `src/neuralflow/api/routes/dashboard.html`, and `tests/unit/test_dashboard.py`.
+
+## D-025 — Persist model runtime estimates with the assigned attempt
+- Date: 2026-12-10
+- Status: ACCEPTED FOR MVP
+- Context: Operators need to see the runtime estimate used by ML scheduling, tied to the attempt it informed.
+- Decision: Store nullable `jobs.predicted_ms` as a positive finite duration in milliseconds. The scheduler writes it in the same PostgreSQL CAS transaction as assignment, before Valkey publication. Non-ML policies and unsupported predictions leave it null. Clear it when an attempt retries; retain it after completion for the latest attempt.
+- Rationale: PostgreSQL remains authoritative, and the estimate can be inspected alongside attempt number and worker assignment.
+- Consequences: The estimate reflects the model's measured isolated child-process runtime, not a guaranteed duration under worker contention. It is not actual runtime telemetry.
+- Evidence/source: User-approved continuation after M10; assignment and persistence tests.
+- Implemented in: `src/neuralflow/jobs/`, `src/neuralflow/db/`, `src/neuralflow/scheduler/`, and the job API/dashboard.
+
 ## Decision template
 ```text
 ## D-XXX — Title

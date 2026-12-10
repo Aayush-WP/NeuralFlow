@@ -85,8 +85,18 @@ def test_service_retries_and_fences_attempts():
 
     assert retried.status is JobStatus.QUEUED
     assert retried.attempt == 2
+    assert retried.predicted_ms is None
     with pytest.raises(StaleAttempt):
         service.complete(retried.id, 1)
+
+
+def test_service_persists_assignment_runtime_prediction():
+    service, _ = make_service()
+    created = service.create(PrimeSieveJob(job_type=JobType.PRIME_SIEVE, params={"limit": 100}))
+
+    assigned = service.assign(created.id, "worker-1", predicted_ms=24.75)
+
+    assert assigned.predicted_ms == 24.75
 
 
 def test_service_surfaces_compare_and_set_conflicts():

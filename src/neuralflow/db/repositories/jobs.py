@@ -1,6 +1,7 @@
 """Job persistence operations."""
 
 from collections.abc import Sequence
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -35,9 +36,66 @@ class SqlAlchemyJobRepository:
         return _to_domain(model) if model is not None else None
 
     def list(self, status: JobStatus | None, limit: int) -> Sequence[Job]:
-        statement = select(JobModel).order_by(JobModel.created_at, JobModel.id).limit(limit)
+        statement = (
+            select(JobModel).order_by(JobModel.created_at.desc(), JobModel.id.desc()).limit(limit)
+        )
         if status is not None:
             statement = statement.where(JobModel.status == status.value)
+        return [_to_domain(model) for model in self.session.scalars(statement).all()]
+
+    def list_queued_for_scheduling(self, limit: int) -> Sequence[Job]:
+        """Return queued jobs by descending priority, then FIFO within priority."""
+
+        statement = (
+            select(JobModel)
+            .where(JobModel.status == JobStatus.QUEUED.value)
+            .order_by(JobModel.priority.desc(), JobModel.created_at, JobModel.id)
+            .limit(limit)
+        )
+        return [_to_domain(model) for model in self.session.scalars(statement).all()]
+
+    def worker_loads(self) -> dict[str, int]:
+        """Count all assigned and running jobs by their current worker."""
+
+        statement = (
+            select(JobModel.worker_id, func.count())
+            .where(
+                JobModel.status.in_([JobStatus.ASSIGNED.value, JobStatus.RUNNING.value]),
+                JobModel.worker_id.is_not(None),
+            )
+            .group_by(JobModel.worker_id)
+        )
+        return {worker_id: count for worker_id, count in self.session.execute(statement)}
+
+    def active_jobs_by_worker(self) -> dict[str, Sequence[Job]]:
+        """Return assigned/running jobs grouped by the worker that owns them."""
+
+        statement = (
+            select(JobModel)
+            .where(
+                JobModel.status.in_([JobStatus.ASSIGNED.value, JobStatus.RUNNING.value]),
+                JobModel.worker_id.is_not(None),
+            )
+            .order_by(JobModel.worker_id, JobModel.created_at, JobModel.id)
+        )
+        backlogs: dict[str, list[Job]] = {}
+        for model in self.session.scalars(statement):
+            backlogs.setdefault(model.worker_id, []).append(_to_domain(model))
+        return backlogs
+
+    def list_expired_leases(self, now: datetime, limit: int) -> Sequence[Job]:
+        """Return assigned/running jobs whose database lease has expired."""
+
+        statement = (
+            select(JobModel)
+            .where(
+                JobModel.status.in_([JobStatus.ASSIGNED.value, JobStatus.RUNNING.value]),
+                JobModel.lease_expires_at.is_not(None),
+                JobModel.lease_expires_at <= now,
+            )
+            .order_by(JobModel.lease_expires_at, JobModel.id)
+            .limit(limit)
+        )
         return [_to_domain(model) for model in self.session.scalars(statement).all()]
 
     def save_if_current(self, job: Job, expected_status: JobStatus, expected_attempt: int) -> Job:
@@ -55,6 +113,7 @@ class SqlAlchemyJobRepository:
                 attempt=job.attempt,
                 worker_id=job.worker_id,
                 lease_expires_at=job.lease_expires_at,
+                predicted_ms=job.predicted_ms,
                 result=job.result,
                 error=job.error,
                 updated_at=func.now(),
@@ -141,6 +200,7 @@ def _to_domain(model: JobModel) -> Job:
         attempt=model.attempt,
         worker_id=model.worker_id,
         lease_expires_at=model.lease_expires_at,
+        predicted_ms=model.predicted_ms,
         result=model.result,
         error=model.error,
         created_at=model.created_at,

@@ -1,11 +1,11 @@
 # NeuralFlow — Architecture
 
-Status: M1–M5 implemented; PostgreSQL integration verification for M2, M4, and M5 passed; remaining components are proposed design.
+Status: M1–M11 implemented and verified.
 
 ## System overview
 
 ```text
-Client / Streamlit
+Client / Browser dashboard
        | HTTP /v1
        v
     FastAPI --------------------> PostgreSQL
@@ -30,8 +30,8 @@ Client / Streamlit
        +---- one child process per job -------+
              timeout / cancellation
 
-Trainer (offline CLI): PostgreSQL history -> Random Forest -> model file
-Scheduler loads model; falls back to Least-Loaded if absent.
+Measured calibration jobs -> Random Forest JSON model
+Scheduler loads an opt-in model; falls back to Least-Loaded if absent.
 ```
 
 ## Components
@@ -40,8 +40,8 @@ Scheduler loads model; falls back to Least-Loaded if absent.
 - **Valkey:** per-worker streams and heartbeat keys with TTL; recoverable/disposable.
 - **Scheduler:** single active process; polls jobs, selects worker, dispatches, reaps expired leases.
 - **Workers:** three processes; each job runs in a child process for timeout/cancellation.
-- **ML trainer/inference:** offline training from measured history; Random Forest predicts log runtime.
-- **Streamlit:** one-page queue/worker/prediction dashboard.
+- **ML trainer/inference:** measured bounded job executions train per-type Random Forests to predict log runtime; unsupported or missing predictions fall back to Least-Loaded.
+- **Browser dashboard:** read-only job and worker overview served by FastAPI and refreshed from existing API endpoints.
 
 ## Scheduling policies
 1. Round Robin: cycle through workers.
@@ -82,7 +82,10 @@ Use fixed-seed traces: uniform small jobs, mixed high-variance jobs, bursty arri
 - `GET /v1/jobs/{id}`
 - `GET /v1/jobs?status=&limit=`
 - `POST /v1/jobs/{id}/cancel`
+- `POST /v1/workers` — register a unique worker ID.
 - `GET /v1/workers`
+- `POST /v1/workers/{worker_id}/heartbeat`
+- `PATCH /v1/workers/{worker_id}/status`
 - `GET /healthz`
 - `GET /readyz`
 
@@ -90,7 +93,9 @@ Use UUID IDs, explicit units in fields, discriminated job-type validation, and h
 
 `/healthz` reports process liveness without checking dependencies. `/readyz` reports
 dependency readiness by running `SELECT 1` against PostgreSQL.
-Worker registration and `/v1/workers` are deferred until the worker implementation phase.
+Worker availability is true only when reported status is `active` and the server-recorded heartbeat
+is no older than the configured timeout (30 seconds by default). `draining`, `offline`, and stale
+workers are unavailable. No background task rewrites stale status records.
 
 ## Module boundaries
 
@@ -99,8 +104,8 @@ and infrastructure clients. API routes call application services; services coord
 logic and repositories; repositories handle persistence. The M1 application factory does not
 connect to external services during import or startup.
 
-## Planned tables
-- `jobs`: id, job_type, params, priority, status, attempt, worker_id, lease_expires_at, predicted_ms, queue_wait_ms, run_ms, result, error, timestamps.
+## Tables
+- `jobs`: id, job_type, params, priority, status, attempt, worker_id, lease_expires_at, predicted_ms, result, error, timestamps. `predicted_ms` stores the ML runtime estimate for the latest assigned attempt; it is null when unavailable.
 - `job_attempts`: job_id, attempt, worker_id, started_at, finished_at, outcome.
 - `workers`: id, status, last_heartbeat.
 - `model_versions`: id, trained_at, metrics, file_path.
@@ -143,7 +148,47 @@ M5 implemented:
 - Active cancellation retains worker identity and closes the attempt as cancelled; queued cancellation has no attempt row (D-019).
 - `tests/integration/test_state_transitions.py`: retry exhaustion and stale-attempt integration coverage.
 - `tests/integration/test_compare_and_set.py`: concurrent stale-write rejection coverage.
+- `src/neuralflow/workers/`: infrastructure-independent worker model, status, and lifecycle service.
+- `src/neuralflow/db/models/workers.py` and `src/neuralflow/db/repositories/workers.py`: worker persistence.
+- `src/neuralflow/api/routes/workers.py` and `src/neuralflow/api/schemas/workers.py`: registration, status, heartbeat, and availability API.
+- `alembic/versions/20261209_0002_workers.py`: worker table migration.
+- Worker lifecycle unit, ASGI HTTP, and PostgreSQL integration coverage passes.
 
 Live PostgreSQL persistence and transition integration verification passed under CH-005. HTTP
 health/readiness and cancellation conflict responses were verified through ASGI transport; CH-006
 is resolved.
+
+M6 worker registration and lifecycle implemented and verified:
+- Worker identities and active/draining/offline state are persisted in PostgreSQL; availability is derived from status and heartbeat freshness.
+- Worker register/list, heartbeat, and status API routes are available; see D-020.
+
+M7 worker execution implemented and verified:
+- `src/neuralflow/workers/execution.py`: fixed MVP handlers execute in spawned child processes with timeout and cancellation checks.
+- `src/neuralflow/workers/stream.py`: consumes `worker:{worker_id}` via `neuralflow-workers`; persists fenced results/failures before ACK and reclaims pending entries. See D-021.
+- `src/neuralflow/workers/runner.py`: CLI entry point; run with `PYTHONPATH=src .venv/bin/python -m neuralflow.workers.runner --worker-id <worker-id>`.
+- PostgreSQL/Valkey integration coverage exercises completion, failure, pending recovery, and graceful shutdown.
+
+M8 scheduler implemented and verified:
+- `src/neuralflow/scheduler/policies.py`: deterministic Round Robin and Least-Loaded policies over available worker IDs; ties resolve by worker ID.
+- `src/neuralflow/scheduler/service.py`: priority/FIFO queue selection, fenced lease recovery, PostgreSQL assignment before Valkey `XADD`, and PostgreSQL advisory singleton lock.
+- `src/neuralflow/scheduler/runner.py`: single scheduler CLI with `--policy least-loaded` (default) or `--policy round-robin`.
+- Lease length defaults to 180 seconds and is clamped to at least three times the worker job timeout. Configure with `NEURALFLOW_SCHEDULER_LEASE_SECONDS`.
+- Live PostgreSQL/Valkey coverage verifies policy dispatch, assignment persistence before publication, assignment and running lease recovery, and dispatch outage recovery.
+
+M9 measured-runtime model and scheduler replay implemented and verified:
+- `src/neuralflow/ml/runtime_model.py`: pure-Python bootstrap random-forest regression, trained from measured per-job child-process durations and saved as validated JSON data.
+- `src/neuralflow/ml/benchmark.py`: generates deterministic calibration and three seeded test traces, measures each built-in job once in a spawned child, and replays the same measured service times at least five times against each policy.
+- `src/neuralflow/scheduler/policies.py`: ML earliest-completion sums predicted outstanding runtimes for each worker; an absent or unsupported model falls back to Least-Loaded.
+- Runtime selection is opt-in with `--policy ml-earliest-completion`; Least-Loaded remains the default.
+- The recorded 30-job-per-workload replay measured ML makespan change of -1.35% on uniform-small and 0.00% on mixed-high-variance and bursty workloads versus Least-Loaded. These are preliminary discrete-event results from isolated measured runtimes; CPU contention and networked workers are not modeled. See `docs/PROJECT_STATUS.md` and the ignored generated report.
+
+M10 read-only operations dashboard:
+- `src/neuralflow/api/routes/dashboard.py` and `dashboard.html`: serve `/dashboard` from the FastAPI process without another runtime dependency.
+- The page polls `GET /v1/jobs?limit=100` and `GET /v1/workers`, showing job-state counts, recent jobs, worker status, and heartbeat-derived availability.
+- The dashboard performs no writes. M10 initially had no persisted estimate field; M11 adds estimate reporting below.
+- Run the API with `PYTHONPATH=src .venv/bin/uvicorn neuralflow.main:app --reload` and open `http://127.0.0.1:8000/dashboard`.
+
+M11 persisted runtime estimates:
+- `alembic/versions/20261210_0003_predicted_runtime.py` adds nullable `jobs.predicted_ms`.
+- The ML policy exposes the predicted duration for an assigned job; the scheduler commits it with the assignment before publishing to Valkey. Non-ML policies and unsupported predictions store null.
+- Retry transitions clear the previous estimate. Completion retains the latest attempt estimate. The job API and dashboard show the estimate in milliseconds; actual handler runtime is not represented by this field.

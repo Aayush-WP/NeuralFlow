@@ -1,4 +1,6 @@
 import pytest
+from redis import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -17,3 +19,18 @@ def postgres_url():
     finally:
         engine.dispose()
     return settings.database_url
+
+
+@pytest.fixture(scope="session")
+def valkey_client():
+    """Connect to the configured Valkey service or skip integration coverage."""
+
+    settings = get_settings()
+    client = Redis.from_url(settings.valkey_url, decode_responses=True)
+    try:
+        client.ping()
+    except RedisError:
+        client.close()
+        pytest.skip("Valkey service is unavailable")
+    yield client
+    client.close()

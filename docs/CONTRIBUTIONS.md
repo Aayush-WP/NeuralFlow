@@ -49,6 +49,48 @@ Name the AI tool/model when known. If unknown, say `Unknown / not recorded`.
 
 ## Application implementation
 
+### Phase 1 — Dashboard ordering correction
+
+| Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
+|---|---|---|---|---|---|---|---|
+| 2026-12-10 | Newest-first job list and explicit dashboard count scope | Codex / GPT-6 | AI-GENERATED | Job repository, dashboard, tests, docs | Orders list results by creation time and ID descending; labels status counts as scoped to the latest 100 displayed jobs | Awaiting user review | 91 tests passed; Ruff, `pip check`, Alembic offline SQL, and diff checks passed |
+
+### Phase 1 — M11 persisted ML runtime estimates
+
+| Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
+|---|---|---|---|---|---|---|---|
+| 2026-12-10 | Persist and expose model runtime estimates; verify live worker behavior | Codex / GPT-6 | AI-GENERATED | `src/neuralflow/`, `alembic/`, `tests/`, `docs/` | Stores optional ML predictions atomically with assignment; adds live overlap, cancellation, worker-crash retry, and ML scheduler checks | Awaiting user review | 89 tests passed with one singleton-lock test deselected while a scheduler was active; live behavior checks passed |
+
+### Phase 1 — M10 read-only operations dashboard
+
+| Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
+|---|---|---|---|---|---|---|---|
+| 2026-12-10 | Read-only job and worker dashboard | Codex / GPT-6 | AI-GENERATED | `src/neuralflow/api/routes/dashboard.py`, `dashboard.html`, `tests/unit/test_dashboard.py`, `docs/` | Added a FastAPI-served page that polls existing list endpoints; no write controls or new Python dependency | Awaiting user review | Full suite passed: 79 tests, no skips; Ruff, formatting, pip check, and diff checks passed |
+
+### Phase 1 — M9 measured-runtime model and benchmark replay
+
+| Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
+|---|---|---|---|---|---|---|---|
+| 2026-12-10 | Measured-runtime Random Forest, opt-in ML policy, and fixed-seed replay benchmark | Codex / GPT-6 | AI-GENERATED | `src/neuralflow/ml/`, `src/neuralflow/scheduler/`, `tests/`, `docs/` | Trained from actual bounded child-process measurements; ML-earliest-completion falls back to Least-Loaded; benchmark replays identical measured service times five times per policy | Awaiting user review | 78 tests passed; benchmark measured 24 calibration and 90 trace executions; outputs ignored by Git |
+
+### Phase 1 — M8 scheduler
+
+| Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
+|---|---|---|---|---|---|---|---|
+| 2026-12-09 | Worker selection, durable dispatch, singleton process, and lease recovery | Codex / GPT-6 | AI-GENERATED | `src/neuralflow/scheduler/`, `src/neuralflow/jobs/`, `src/neuralflow/db/repositories/jobs.py`, `tests/`, `docs/` | Added Round Robin/Least-Loaded scheduling and PostgreSQL-first stream dispatch; ML-assisted policy remains deferred | Awaiting user review | 69 tests passed including 17 live PostgreSQL/Valkey integration tests and scheduler-to-worker execution; quality checks recorded in session log |
+
+### Phase 1 — M7 worker execution
+
+| Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
+|---|---|---|---|---|---|---|---|
+| 2026-12-09 | Per-worker stream consumption and bounded job execution | Codex / GPT-6 | AI-GENERATED | `src/neuralflow/workers/`, `tests/`, `docs/` | Added child-process execution for fixed MVP handlers, fenced durable result reporting, stream ACK and pending recovery; at M7 completion scheduler remained deferred | Awaiting user review | 60 tests passed including live PostgreSQL/Valkey integration; quality checks recorded in session log |
+
+### Phase 1 — M6 worker registration and lifecycle
+
+| Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
+|---|---|---|---|---|---|---|---|
+| 2026-12-09 | Worker identity, registration, status, heartbeat, and availability | Codex / GPT-6 | AI-GENERATED | `src/neuralflow/workers/`, worker API/DB files, `tests/`, `docs/` | Added the worker lifecycle foundation; scheduler and execution remain deferred | Awaiting user review | 50 tests passed, including 8 PostgreSQL integration tests and HTTP coverage |
+
 ### Phase 1 — M5 review corrections
 
 | Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |

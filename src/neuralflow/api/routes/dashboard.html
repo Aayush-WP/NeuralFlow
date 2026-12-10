@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>NeuralFlow dashboard</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #10151d; color: #e8edf4; }
+    body { max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }
+    header, .section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    h1 { margin: 0; font-size: 1.7rem; } h2 { font-size: 1.15rem; margin: 0; }
+    p { color: #aab6c5; } button { padding: 8px 13px; border: 1px solid #44546a; border-radius: 7px; background: #1b2736; color: inherit; cursor: pointer; }
+    button:hover { background: #27384c; } .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 12px; margin: 24px 0; }
+    .card, section { border: 1px solid #2b3746; border-radius: 10px; background: #151d27; }
+    .card { padding: 14px 16px; } .label { color: #9eacbd; font-size: .85rem; } .value { font-size: 1.55rem; font-weight: 650; }
+    section { margin-top: 18px; padding: 17px; } .section-head { margin-bottom: 12px; }
+    .table-wrap { overflow-x: auto; } table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #283442; } th { color: #9eacbd; font-size: .83rem; }
+    code { font-size: .9em; color: #b7d5ff; } .pill { display: inline-block; border-radius: 99px; padding: 1px 9px; background: #263548; }
+    .ok { color: #8be0ad; } .bad { color: #ff9c9c; } .muted { color: #9eacbd; } #message { min-height: 1.5em; }
+    @media(max-width:600px) { body { padding: 18px 12px 36px; } header { align-items: flex-start; } }
+  </style>
+</head>
+<body>
+  <header><div><h1>NeuralFlow</h1><p>Live jobs and worker availability · read-only</p></div><button id="refresh">Refresh</button></header>
+  <p id="message" role="status" aria-live="polite"></p>
+  <p class="muted">Job status counts cover the latest 100 jobs shown below.</p>
+  <div class="cards" id="summary"></div>
+  <section><div class="section-head"><h2>Workers</h2><span class="muted">Availability uses the server heartbeat timeout</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Worker</th><th>Status</th><th>Available</th><th>Last heartbeat (UTC)</th></tr></thead><tbody id="workers"></tbody></table></div>
+  </section>
+  <section><div class="section-head"><h2>Recent jobs</h2><span class="muted">Latest 100</span></div>
+    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Type</th><th>Status</th><th>Priority</th><th>Attempt</th><th>Worker</th><th>Predicted runtime (ms)</th><th>Updated (UTC)</th></tr></thead><tbody id="jobs"></tbody></table></div>
+  </section>
+  <script>
+    const esc = value => String(value ?? "—").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    const date = value => value ? new Date(value).toLocaleString() : "—";
+    const cell = value => `<td>${esc(value)}</td>`;
+    const statuses = ["queued", "assigned", "running", "completed", "failed", "cancelled"];
+    async function load() {
+      const message = document.querySelector("#message");
+      message.textContent = "Refreshing…"; message.className = "muted";
+      try {
+        const [jobsResponse, workersResponse] = await Promise.all([fetch("/v1/jobs?limit=100"), fetch("/v1/workers")]);
+        if (!jobsResponse.ok || !workersResponse.ok) throw new Error(`API returned ${jobsResponse.status} / ${workersResponse.status}`);
+        const [jobs, workers] = await Promise.all([jobsResponse.json(), workersResponse.json()]);
+        const counts = Object.fromEntries(statuses.map(status => [status, jobs.filter(job => job.status === status).length]));
+        document.querySelector("#summary").innerHTML = [
+          ...statuses.map(status => `<div class="card"><div class="label">${status}</div><div class="value">${counts[status]}</div></div>`),
+          `<div class="card"><div class="label">Available workers</div><div class="value">${workers.filter(worker => worker.available).length} / ${workers.length}</div></div>`
+        ].join("");
+        document.querySelector("#workers").innerHTML = workers.length ? workers.map(worker => `<tr>${cell(worker.worker_id)}${cell(worker.status)}<td class="${worker.available ? "ok" : "bad"}">${worker.available ? "yes" : "no"}</td>${cell(date(worker.last_heartbeat))}</tr>`).join("") : '<tr><td colspan="4" class="muted">No workers registered</td></tr>';
+        document.querySelector("#jobs").innerHTML = jobs.length ? jobs.map(job => `<tr>${cell(job.id)}${cell(job.job_type)}${cell(job.status)}${cell(job.priority)}${cell(job.attempt)}${cell(job.worker_id)}${cell(job.predicted_ms == null ? "—" : `${Number(job.predicted_ms).toFixed(1)} ms`)}${cell(date(job.updated_at))}</tr>`).join("") : '<tr><td colspan="8" class="muted">No jobs submitted</td></tr>';
+        message.textContent = `Updated ${new Date().toLocaleTimeString()} · refreshes every 5 seconds`;
+      } catch (error) { message.textContent = `Could not load dashboard data: ${error.message}`; message.className = "bad"; }
+    }
+    document.querySelector("#refresh").addEventListener("click", load);
+    load(); setInterval(load, 5000);
+  </script>
+</body>
+</html>

@@ -4,8 +4,10 @@ from collections.abc import Callable
 
 from fastapi import FastAPI
 
+from neuralflow.api.routes.dashboard import router as dashboard_router
 from neuralflow.api.routes.health import router as health_router
 from neuralflow.api.routes.jobs import router as jobs_router
+from neuralflow.api.routes.workers import router as workers_router
 from neuralflow.config import Settings, get_settings
 from neuralflow.db.readiness import make_database_readiness_check
 
@@ -25,5 +27,7 @@ def create_app(
     app.state.settings = resolved_settings
     app.state.readiness_check = readiness_check or make_database_readiness_check(resolved_settings)
     app.include_router(health_router)
+    app.include_router(dashboard_router)
     app.include_router(jobs_router)
+    app.include_router(workers_router)
     return app

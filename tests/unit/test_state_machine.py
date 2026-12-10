@@ -31,6 +31,21 @@ def test_job_moves_through_successful_lifecycle():
     assert completed.attempt == 1
 
 
+def test_assignment_records_a_valid_prediction_and_retry_clears_it():
+    job = assign(make_job(), "worker-1", predicted_ms=12.5)
+    retried = fail(start(job, attempt=1), attempt=1)
+
+    assert job.predicted_ms == 12.5
+    assert retried.status is JobStatus.QUEUED
+    assert retried.predicted_ms is None
+
+
+@pytest.mark.parametrize("prediction", [0.0, -1.0, float("inf"), float("nan")])
+def test_assignment_rejects_invalid_runtime_predictions(prediction):
+    with pytest.raises(ValueError, match="predicted_ms"):
+        assign(make_job(), "worker-1", predicted_ms=prediction)
+
+
 def test_failed_attempt_is_requeued_until_attempt_budget_is_exhausted():
     job = make_job()
     for expected_attempt in range(1, MAX_ATTEMPTS):

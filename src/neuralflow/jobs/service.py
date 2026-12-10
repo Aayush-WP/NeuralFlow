@@ -25,6 +25,14 @@ class JobRepository(Protocol):
         self, job: Job, expected_status: JobStatus, expected_attempt: int
     ) -> Job: ...
 
+    def list_expired_leases(self, now: datetime, limit: int) -> Sequence[Job]: ...
+
+    def list_queued_for_scheduling(self, limit: int) -> Sequence[Job]: ...
+
+    def worker_loads(self) -> dict[str, int]: ...
+
+    def active_jobs_by_worker(self) -> dict[str, Sequence[Job]]: ...
+
 
 class JobNotFound(LookupError):
     """Raised when a requested job does not exist."""
@@ -53,6 +61,18 @@ class JobService:
     def list(self, status: JobStatus | None, limit: int) -> Sequence[Job]:
         return self.repository.list(status, limit)
 
+    def list_expired_leases(self, now: datetime, limit: int) -> Sequence[Job]:
+        return self.repository.list_expired_leases(now, limit)
+
+    def list_queued_for_scheduling(self, limit: int) -> Sequence[Job]:
+        return self.repository.list_queued_for_scheduling(limit)
+
+    def worker_loads(self) -> dict[str, int]:
+        return self.repository.worker_loads()
+
+    def active_jobs_by_worker(self) -> dict[str, Sequence[Job]]:
+        return self.repository.active_jobs_by_worker()
+
     def cancel(self, job_id: UUID) -> Job:
         current = self.get(job_id)
         return self.repository.save_if_current(
@@ -61,10 +81,17 @@ class JobService:
             expected_attempt=current.attempt,
         )
 
-    def assign(self, job_id: UUID, worker_id: str, lease_expires_at: datetime | None = None) -> Job:
+    def assign(
+        self,
+        job_id: UUID,
+        worker_id: str,
+        lease_expires_at: datetime | None = None,
+        predicted_ms: float | None = None,
+    ) -> Job:
         current = self.get(job_id)
         updated = replace(
-            state_machine.assign(current, worker_id), lease_expires_at=lease_expires_at
+            state_machine.assign(current, worker_id, predicted_ms),
+            lease_expires_at=lease_expires_at,
         )
         return self.repository.save_if_current(
             updated,

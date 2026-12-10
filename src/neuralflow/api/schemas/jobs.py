@@ -22,6 +22,7 @@ class JobResponse(BaseModel):
     attempt: int
     worker_id: str | None
     lease_expires_at: datetime | None
+    predicted_ms: float | None
     result: dict[str, Any] | None
     error: str | None
     created_at: datetime | None

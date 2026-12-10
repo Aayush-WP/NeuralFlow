@@ -20,6 +20,7 @@ class Job:
     attempt: int = 0
     worker_id: str | None = None
     lease_expires_at: datetime | None = None
+    predicted_ms: float | None = None
     result: dict[str, Any] | None = None
     error: str | None = None
     created_at: datetime | None = None

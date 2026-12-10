@@ -1,5 +1,6 @@
 """Pure job lifecycle transitions."""
 
+import math
 from dataclasses import replace
 
 from neuralflow.jobs.errors import InvalidTransition, StaleAttempt
@@ -9,7 +10,7 @@ from neuralflow.jobs.types import JobStatus
 MAX_ATTEMPTS = 3
 
 
-def assign(job: Job, worker_id: str) -> Job:
+def assign(job: Job, worker_id: str, predicted_ms: float | None = None) -> Job:
     """Assign a queued job to a worker and begin its current attempt."""
 
     if job.status is not JobStatus.QUEUED:
@@ -18,9 +19,17 @@ def assign(job: Job, worker_id: str) -> Job:
         raise InvalidTransition("cannot assign a job that exhausted its attempt budget")
     if not worker_id:
         raise ValueError("worker_id must not be empty")
+    if predicted_ms is not None and (not math.isfinite(predicted_ms) or predicted_ms <= 0):
+        raise ValueError("predicted_ms must be a positive finite duration")
 
     attempt = max(job.attempt, 1)
-    return replace(job, status=JobStatus.ASSIGNED, attempt=attempt, worker_id=worker_id)
+    return replace(
+        job,
+        status=JobStatus.ASSIGNED,
+        attempt=attempt,
+        worker_id=worker_id,
+        predicted_ms=predicted_ms,
+    )
 
 
 def start(job: Job, attempt: int) -> Job:
@@ -83,6 +92,7 @@ def _retry_or_fail(job: Job) -> Job:
             status=JobStatus.FAILED,
             worker_id=None,
             lease_expires_at=None,
+            predicted_ms=None,
         )
     return replace(
         job,
@@ -90,6 +100,7 @@ def _retry_or_fail(job: Job) -> Job:
         attempt=job.attempt + 1,
         worker_id=None,
         lease_expires_at=None,
+        predicted_ms=None,
         result=None,
         error=None,
     )

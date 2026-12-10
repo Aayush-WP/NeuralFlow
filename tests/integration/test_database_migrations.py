@@ -15,5 +15,6 @@ def test_database_migrations_reach_head(postgres_url):
         with engine.connect() as connection:
             assert connection.execute(text("SELECT 1")).scalar_one() == 1
             assert inspect(connection).has_table("alembic_version")
+            assert inspect(connection).has_table("workers")
     finally:
         engine.dispose()
