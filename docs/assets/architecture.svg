@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960" role="img" aria-labelledby="title desc">
+  <title id="title">NeuralFlow system architecture</title>
+  <desc id="desc">FastAPI accepts jobs and serves a read-only dashboard. PostgreSQL stores authoritative jobs, attempts, and worker heartbeats. A single scheduler assigns jobs to per-worker Valkey streams. Workers execute jobs in child processes and persist outcomes to PostgreSQL. Measured benchmark runs train an optional runtime model.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#93a8c3"/></marker>
+    <marker id="arrow-blue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1 1L11 6L1 11Z" fill="#60a5fa"/></marker>
+    <style>
+      .bg{fill:#0b1220}.title{font:700 38px system-ui,sans-serif;fill:#f8fafc}.sub{font:16px system-ui,sans-serif;fill:#a9bad0}
+      .box{fill:#121e30;stroke:#344966;stroke-width:2}.blue{fill:#102a48;stroke:#4385c7}.green{fill:#102b29;stroke:#3a927a}.purple{fill:#251a3a;stroke:#8263c7}.amber{fill:#302515;stroke:#be8a36}
+      .head{font:700 22px system-ui,sans-serif;fill:#f8fafc}.body{font:16px system-ui,sans-serif;fill:#c4d1e2}.small{font:14px system-ui,sans-serif;fill:#9db0c8}
+      .line{fill:none;stroke:#93a8c3;stroke-width:3;marker-end:url(#arrow)}.lineblue{fill:none;stroke:#60a5fa;stroke-width:3;marker-end:url(#arrow-blue)}.dash{stroke-dasharray:8 8}
+      .tag{font:700 13px system-ui,sans-serif;fill:#9fc7f5;letter-spacing:1px}
+    </style>
+  </defs>
+  <rect class="bg" width="1440" height="960" rx="24"/>
+  <text class="title" x="64" y="76">NeuralFlow architecture</text>
+  <text class="sub" x="64" y="108">PostgreSQL is authoritative · Valkey is disposable · one active scheduler · at-least-once delivery</text>
+
+  <rect class="box blue" x="70" y="180" width="280" height="210" rx="18"/>
+  <text class="tag" x="98" y="216">ENTRY POINTS</text>
+  <text class="head" x="98" y="254">Clients &amp; dashboard</text>
+  <text class="body" x="98" y="290">REST job / worker API</text>
+  <text class="body" x="98" y="322">Read-only browser UI</text>
+  <text class="small" x="98" y="358">POST /v1/jobs · GET /v1/jobs</text>
+
+  <rect class="box blue" x="440" y="180" width="310" height="210" rx="18"/>
+  <text class="tag" x="468" y="216">APPLICATION</text>
+  <text class="head" x="468" y="254">FastAPI service</text>
+  <text class="body" x="468" y="290">Validation &amp; API routes</text>
+  <text class="body" x="468" y="322">Job / worker services</text>
+  <text class="small" x="468" y="358">/healthz · /readyz · /dashboard</text>
+
+  <rect class="box green" x="840" y="155" width="500" height="260" rx="18"/>
+  <text class="tag" x="870" y="192">SOURCE OF TRUTH</text>
+  <text class="head" x="870" y="230">PostgreSQL</text>
+  <text class="body" x="870" y="270">jobs · attempts · workers</text>
+  <text class="body" x="870" y="302">CAS transitions + attempt fencing</text>
+  <text class="body" x="870" y="334">leases · results · heartbeats</text>
+  <text class="small" x="870" y="374">Assignments commit before stream publication</text>
+
+  <path class="line" d="M350 285H432"/>
+  <path class="line" d="M750 285H832"/>
+  <text class="small" x="358" y="266">HTTP</text>
+  <text class="small" x="760" y="266">read / write</text>
+
+  <rect class="box purple" x="440" y="520" width="310" height="205" rx="18"/>
+  <text class="tag" x="468" y="556">ONE PROCESS</text>
+  <text class="head" x="468" y="594">Scheduler</text>
+  <text class="body" x="468" y="630">Priority + FIFO queue</text>
+  <text class="body" x="468" y="662">Round Robin / Least-Loaded / ML</text>
+  <text class="small" x="468" y="698">Lease recovery · advisory singleton lock</text>
+
+  <rect class="box amber" x="840" y="500" width="500" height="250" rx="18"/>
+  <text class="tag" x="870" y="538">DISPOSABLE TRANSPORT</text>
+  <text class="head" x="870" y="576">Valkey Streams</text>
+  <text class="body" x="870" y="616">worker:worker-1 · worker:worker-2 · …</text>
+  <text class="body" x="870" y="648">Consumer groups · pending reclaim · ACK</text>
+  <text class="small" x="870" y="696">Lost messages are recovered from PostgreSQL leases</text>
+
+  <path class="line" d="M740 540C790 500 810 450 850 395"/>
+  <path class="lineblue" d="M855 380C815 435 800 490 735 565"/>
+  <text class="small" x="748" y="480">read jobs / commit assignments</text>
+  <path class="line" d="M750 620H832"/>
+  <text class="small" x="758" y="600">XADD assignments</text>
+
+  <rect class="box" x="70" y="520" width="280" height="205" rx="18"/>
+  <text class="tag" x="98" y="556">MEASURED DATA</text>
+  <text class="head" x="98" y="594">Benchmark &amp; model</text>
+  <text class="body" x="98" y="630">Bounded built-in workloads</text>
+  <text class="body" x="98" y="662">JSON runtime model</text>
+  <text class="small" x="98" y="698">ML policy falls back to Least-Loaded</text>
+  <path class="lineblue" d="M350 620H432"/>
+  <text class="small" x="356" y="600">optional model</text>
+
+  <rect class="box blue" x="440" y="805" width="900" height="100" rx="18"/>
+  <text class="tag" x="470" y="841">WORKER PROCESSES</text>
+  <text class="head" x="470" y="878">Worker consumers → one killable child process per job</text>
+  <text class="small" x="1010" y="841">matrix multiplication · prime sieve · sorting</text>
+  <path class="line" d="M1090 750V795"/>
+  <path class="line" d="M440 855C390 855 390 775 300 725"/>
+  <text class="small" x="310" y="818">measured child runtimes train the model</text>
+  <path class="line" d="M1290 805C1360 690 1345 520 1285 425"/>
+  <text class="small" x="1180" y="780">heartbeat + fenced result writes</text>
+</svg>

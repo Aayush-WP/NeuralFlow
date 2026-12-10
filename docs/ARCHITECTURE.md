@@ -4,6 +4,8 @@ Status: M1–M11 implemented and verified.
 
 ## System overview
 
+The README embeds the rendered [architecture diagram](assets/architecture.svg).
+
 ```text
 Client / Browser dashboard
        | HTTP /v1
@@ -76,6 +78,9 @@ Delivery is at-least-once, not exactly-once. Handlers should be safe to rerun.
 
 ## Benchmark design
 Use fixed-seed traces: uniform small jobs, mixed high-variance jobs, bursty arrivals. Replay identical traces against each scheduler at least five times. Measure makespan, mean/p95 wait, throughput, worker utilization, scheduler decision overhead. Report losses as well as wins.
+
+The measured M9 methodology, complete recorded results, and limitations are documented in
+[`BENCHMARKS.md`](BENCHMARKS.md).
 
 ## Planned API
 - `POST /v1/jobs`

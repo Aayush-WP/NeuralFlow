@@ -49,6 +49,12 @@ Name the AI tool/model when known. If unknown, say `Unknown / not recorded`.
 
 ## Application implementation
 
+### README and benchmark documentation
+
+| Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
+|---|---|---|---|---|---|---|---|
+| 2026-12-10 | Public README, SVG architecture diagram, and measured benchmark report | Codex / GPT-6 | AI-GENERATED | `README.md`, `docs/` | Added fresh-clone instructions, service startup and API usage, architecture visualization, and actual benchmark results with methodology and caveats | Awaiting user review | Commands and data cross-checked against project configuration, runner entry points, and saved benchmark report; dashboard screenshot pending user attachment |
+
 ### Phase 1 — Dashboard ordering correction
 
 | Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |

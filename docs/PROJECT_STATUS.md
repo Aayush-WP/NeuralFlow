@@ -242,4 +242,4 @@ Implemented and verified:
 | Mixed high variance | 2234.37 ms | 2234.37 ms | 2234.37 ms | 0.00% |
 | Bursty | 2211.34 ms | 2211.34 ms | 2211.34 ms | 0.00% |
 
-These are measured-service-time discrete-event replay results, not live concurrent CPU-cluster results. Child-process startup and IPC are included in measured durations; the replay does not model CPU contention or network worker variation. Treat the observed differences as preliminary; do not claim a general ML performance gain.
+These are measured-service-time discrete-event replay results, not live concurrent CPU-cluster results. Child-process startup and IPC are included in measured durations; the replay does not model CPU contention or network worker variation. Treat the observed differences as preliminary; do not claim a general ML performance gain. See [`BENCHMARKS.md`](BENCHMARKS.md) for methodology and full metrics; the root README links the report and architecture diagram.

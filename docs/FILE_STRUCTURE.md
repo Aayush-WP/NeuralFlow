@@ -8,6 +8,7 @@ Status: Phase 1 M1–M11 implemented; this document distinguishes existing files
 
 ```text
 NeuralFlow/
+├── README.md
 ├── AGENTS.md
 ├── HANDOFF_TEMPLATE.md
 ├── .gitignore
@@ -110,6 +111,9 @@ NeuralFlow/
 │       ├── test_worker_execution.py
 │       └── test_scheduler.py
 └── docs/
+    ├── BENCHMARKS.md
+    ├── assets/
+    │   └── architecture.svg
     ├── README_DOCUMENTATION.md
     ├── PROJECT_STATUS.md
     ├── ARCHITECTURE.md
@@ -133,6 +137,7 @@ The following are intentionally excluded from this tree:
 | Path | Responsibility | Status | Origin |
 |---|---|---|---|
 | `AGENTS.md` | Instructions and working conventions for coding agents | Existing | AI-assisted planning; user reviewed |
+| `README.md` | Project overview, architecture figure, fresh-clone setup, operations, and benchmark links | Implemented | AI-generated; awaiting user review |
 | `HANDOFF_TEMPLATE.md` | Template for transferring project context between sessions and agents | Existing | AI-assisted planning |
 | `.gitignore` | Excludes secrets, virtual environments, caches and generated files | Existing | AI-assisted setup; user configured |
 | `.env.example` | Documents required local environment variables using placeholders | Existing | AI-assisted setup; user configured |
@@ -143,6 +148,8 @@ The following are intentionally excluded from this tree:
 | `alembic/` | Versioned database migrations | Implemented M2 | AI-generated; awaiting user review |
 | `alembic/versions/20261210_0003_predicted_runtime.py` | Adds nullable prediction duration to persisted jobs | Implemented M11 | AI-generated; awaiting user review |
 | `docs/README_DOCUMENTATION.md` | Explains the documentation system | Existing | AI-assisted planning |
+| `docs/BENCHMARKS.md` | Documents benchmark methodology, actual results, and limitations | Implemented | AI-generated; awaiting user review |
+| `docs/assets/architecture.svg` | System architecture diagram used by the README | Implemented | AI-generated; awaiting user review |
 | `docs/PROJECT_STATUS.md` | Tracks current phase and completion status | Existing | AI-assisted planning; user updated |
 | `docs/ARCHITECTURE.md` | Records system architecture and component interactions | Existing | AI-assisted planning |
 | `docs/FILE_STRUCTURE.md` | Tracks actual and planned repository paths | Existing | AI-assisted planning; user updates |
