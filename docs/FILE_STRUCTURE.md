@@ -113,7 +113,8 @@ NeuralFlow/
 └── docs/
     ├── BENCHMARKS.md
     ├── assets/
-    │   └── architecture.svg
+    │   ├── architecture.svg
+    │   └── dashboard.png
     ├── README_DOCUMENTATION.md
     ├── PROJECT_STATUS.md
     ├── ARCHITECTURE.md
@@ -150,6 +151,7 @@ The following are intentionally excluded from this tree:
 | `docs/README_DOCUMENTATION.md` | Explains the documentation system | Existing | AI-assisted planning |
 | `docs/BENCHMARKS.md` | Documents benchmark methodology, actual results, and limitations | Implemented | AI-generated; awaiting user review |
 | `docs/assets/architecture.svg` | System architecture diagram used by the README | Implemented | AI-generated; awaiting user review |
+| `docs/assets/dashboard.png` | Dashboard screenshot captured from the running application | Implemented | User-provided; AI-assisted README integration |
 | `docs/PROJECT_STATUS.md` | Tracks current phase and completion status | Existing | AI-assisted planning; user updated |
 | `docs/ARCHITECTURE.md` | Records system architecture and component interactions | Existing | AI-assisted planning |
 | `docs/FILE_STRUCTURE.md` | Tracks actual and planned repository paths | Existing | AI-assisted planning; user updates |

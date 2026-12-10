@@ -16,6 +16,8 @@ See [architecture details](docs/ARCHITECTURE.md) for state transitions, failure 
 
 The read-only dashboard shows recent jobs, status counts for the displayed latest 100 jobs, and worker availability. Once the API is running, open <http://127.0.0.1:8000/dashboard>. API documentation is at <http://127.0.0.1:8000/docs>.
 
+![NeuralFlow dashboard showing eleven completed jobs and two available workers](docs/assets/dashboard.png)
+
 ## Requirements
 
 - Python 3.12

@@ -8,7 +8,7 @@ Newest entries first. Record meaningful code, configuration, and architecture ch
 
 - Added a root README with project scope, architecture, fresh-clone setup, API example, worker/scheduler startup, and ML benchmark instructions.
 - Added an SVG system diagram and documented the measured benchmark methodology, all policy metrics, and the replay's limitations.
-- Dashboard screenshot is pending a genuine capture from a running instance.
+- Embedded the genuine dashboard screenshot supplied by the user at `docs/assets/dashboard.png`.
 - Verification: documentation links and command examples reviewed against repository configuration and entry points; no application code changed.
 - Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review.
 

@@ -53,7 +53,7 @@ Name the AI tool/model when known. If unknown, say `Unknown / not recorded`.
 
 | Date | Component/task | Person/tool | Category | Files/commit | Work done | Reviewed by | Verification |
 |---|---|---|---|---|---|---|---|
-| 2026-12-10 | Public README, SVG architecture diagram, and measured benchmark report | Codex / GPT-6 | AI-GENERATED | `README.md`, `docs/` | Added fresh-clone instructions, service startup and API usage, architecture visualization, and actual benchmark results with methodology and caveats | Awaiting user review | Commands and data cross-checked against project configuration, runner entry points, and saved benchmark report; dashboard screenshot pending user attachment |
+| 2026-12-10 | Public README, architecture figure, dashboard screenshot, and measured benchmark report | Codex / GPT-6 and user-provided screenshot | AI-GENERATED / USER-AUTHORED | `README.md`, `docs/` | Added fresh-clone instructions, service startup and API usage, architecture visualization, actual benchmark results, and the user-provided dashboard capture | Awaiting user review | Commands and data cross-checked against project configuration, runner entry points, and saved benchmark report; image embed checked against asset |
 
 ### Phase 1 — Dashboard ordering correction
 
