@@ -12,6 +12,8 @@ PostgreSQL is the source of truth for jobs, attempts, and worker heartbeats. Val
 
 See [architecture details](docs/ARCHITECTURE.md) for state transitions, failure handling, and module boundaries.
 
+New to the codebase? Start with the [start-to-finish project guide](docs/PROJECT_GUIDE.md), which explains the technology choices, job lifecycle, scheduling, persistence, configuration, file responsibilities, and key limitations.
+
 ## Dashboard
 
 The read-only dashboard shows recent jobs, status counts for the displayed latest 100 jobs, and worker availability. Once the API is running, open <http://127.0.0.1:8000/dashboard>. API documentation is at <http://127.0.0.1:8000/docs>.

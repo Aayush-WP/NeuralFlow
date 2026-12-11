@@ -40,6 +40,7 @@ Name the AI tool/model when known. If unknown, say `Unknown / not recorded`.
 
 | Date | Work item | Attribution | Evidence / notes |
 |---|---|---|---|
+| 2026-12-10 | Start-to-finish project guide and README/documentation index links | Codex / GPT-6; AI-GENERATED | `docs/PROJECT_GUIDE.md`, `README.md`, documentation records; source and project decisions cross-checked; awaiting user review |
 | 2026-12-09 | Initial documentation kit | ChatGPT-generated with user-requested scope | Documentation ZIP |
 | 2026-12-09 | Project status update | ChatGPT-drafted; user entered and saved | `docs/PROJECT_STATUS.md` |
 | 2026-12-09 | Repository structure update | ChatGPT-drafted; user entered and saved | `docs/FILE_STRUCTURE.md` |

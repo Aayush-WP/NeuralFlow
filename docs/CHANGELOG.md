@@ -4,6 +4,12 @@ Newest entries first. Record meaningful code, configuration, and architecture ch
 
 ## [Unreleased]
 
+### 2026-12-10 — Start-to-finish project guide
+
+- Added a detailed guide covering the system flow, technology choices, persistence and recovery semantics, scheduler policies, setup, configuration, code map, benchmark interpretation, and project limits.
+- Linked the guide from the README and documentation index.
+- Implemented by: AI-GENERATED (Codex, GPT-6); awaiting user review.
+
 ### 2026-12-10 — Public README, architecture figure, and benchmark report
 
 - Added a root README with project scope, architecture, fresh-clone setup, API example, worker/scheduler startup, and ML benchmark instructions.

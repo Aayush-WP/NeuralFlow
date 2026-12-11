@@ -76,6 +76,8 @@ Python dependency consistency check: passed.
 
 ## Completed work
 
+- Added `docs/PROJECT_GUIDE.md`, a code-checked walkthrough of the stack, job lifecycle, scheduling, persistence, configuration, file map, benchmark limits, and learning path.
+
 - WSL2 and Ubuntu configured.
 - Git installed and identity configured.
 - Initial documentation commit created.

@@ -5,6 +5,7 @@ This folder is the portable project memory for NeuralFlow.
 ## Records
 - `PROJECT_STATUS.md`: current phase, progress, blockers, next actions.
 - `ARCHITECTURE.md`: current system design and data flows.
+- `PROJECT_GUIDE.md`: start-to-finish learning guide to the stack, runtime flow, guarantees, configuration, files, and project limits.
 - `BENCHMARKS.md`: measured benchmark methodology, results, and limits.
 - Root `README.md`: public project overview, setup guide, and links to architecture and benchmark documentation.
 - `FILE_STRUCTURE.md`: repository tree and file responsibilities.

@@ -112,6 +112,7 @@ NeuralFlow/
 │       └── test_scheduler.py
 └── docs/
     ├── BENCHMARKS.md
+    ├── PROJECT_GUIDE.md
     ├── assets/
     │   ├── architecture.svg
     │   └── dashboard.png
@@ -150,6 +151,7 @@ The following are intentionally excluded from this tree:
 | `alembic/versions/20261210_0003_predicted_runtime.py` | Adds nullable prediction duration to persisted jobs | Implemented M11 | AI-generated; awaiting user review |
 | `docs/README_DOCUMENTATION.md` | Explains the documentation system | Existing | AI-assisted planning |
 | `docs/BENCHMARKS.md` | Documents benchmark methodology, actual results, and limitations | Implemented | AI-generated; awaiting user review |
+| `docs/PROJECT_GUIDE.md` | Start-to-finish learning guide for architecture, stack, lifecycle, configuration, files, and limits | Implemented | AI-generated; awaiting user review |
 | `docs/assets/architecture.svg` | System architecture diagram used by the README | Implemented | AI-generated; awaiting user review |
 | `docs/assets/dashboard.png` | Dashboard screenshot captured from the running application | Implemented | User-provided; AI-assisted README integration |
 | `docs/PROJECT_STATUS.md` | Tracks current phase and completion status | Existing | AI-assisted planning; user updated |
